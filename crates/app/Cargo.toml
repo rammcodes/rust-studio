@@ -1,0 +1,44 @@
+[package]
+name = "rust-studio"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "RustStudio"
+path = "src/main.rs"
+
+[dependencies]
+studio-core.workspace = true
+studio-render.workspace = true
+studio-media.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+cpal = "0.18"
+dirs = "6"
+eframe = { version = "0.38", default-features = false, features = ["wgpu", "x11", "default_fonts"] }
+hound = "3.5"
+
+[build-dependencies]
+winresource = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+rfd = { version = "0.18", default-features = false }
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"

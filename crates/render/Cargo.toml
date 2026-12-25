@@ -1,0 +1,13 @@
+[package]
+name = "studio-render"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-core.workspace = true
+anyhow.workspace = true
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "1"
+tiny-skia = "0.12"
+wgpu = "30"

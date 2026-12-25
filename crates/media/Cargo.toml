@@ -1,0 +1,10 @@
+[package]
+name = "studio-media"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-core.workspace = true
+studio-render.workspace = true
+anyhow.workspace = true

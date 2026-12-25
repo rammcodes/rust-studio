@@ -1,0 +1,18 @@
+[package]
+name = "studio-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "studio"
+path = "src/main.rs"
+
+[dependencies]
+studio-core.workspace = true
+studio-render.workspace = true
+studio-media.workspace = true
+anyhow.workspace = true
+clap = { version = "4", features = ["derive"] }
+png = "0.18"
+serde_json.workspace = true

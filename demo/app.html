@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Orbit</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  :root { --ink:#17181c; --dim:#6f7480; --line:#e7e8ec; --accent:#4b5bdc; --soft:#f5f6f8 }
+  body { width:1280px; height:720px; overflow:hidden; font:14px/1.4 Inter,sans-serif; color:var(--ink); background:#fff; user-select:none; display:grid; grid-template-columns:208px 1fr }
+  aside { background:var(--soft); border-right:1px solid var(--line); padding:20px 12px }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:650; font-size:15px; padding:0 10px 20px }
+  .brand i { width:20px; height:20px; border-radius:50%; border:5px solid var(--accent); border-right-color:#b9c0f5 }
+  nav a { display:block; padding:8px 10px; border-radius:7px; color:#4a4e58; cursor:pointer; margin-bottom:2px; transition:background .15s }
+  nav a:hover { background:#eaecf0 } nav a.on { background:#e4e7fb; color:#3442b5; font-weight:560 }
+  main { padding:26px 34px; position:relative }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px }
+  h1 { font-size:22px; font-weight:640; letter-spacing:-.01em } header p { color:var(--dim) }
+  button { font:560 14px Inter,sans-serif; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; background:var(--accent); color:#fff; transition:background .15s, transform .12s }
+  button:hover { background:#3a49c4 } button:active { transform:scale(.97) }
+  button.plain { background:#eceef2; color:var(--ink) } button.plain:hover { background:#e1e4ea }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:22px }
+  .stats div { border:1px solid var(--line); border-radius:11px; padding:14px 16px; color:var(--dim); font-size:13px }
+  .stats b { display:block; font-size:24px; font-weight:620; color:var(--ink); font-variant-numeric:tabular-nums }
+  .row { display:grid; grid-template-columns:1fr 150px 170px 90px; align-items:center; height:52px; border-bottom:1px solid var(--line); padding:0 10px; transition:background .15s; cursor:pointer; overflow:hidden }
+  .row:hover { background:#f8f9fb } .row.head { height:32px; color:var(--dim); font-size:12.5px; cursor:default; background:none }
+  .name { display:flex; align-items:center; gap:11px; font-weight:540 } .dot { width:11px; height:11px; border-radius:4px }
+  .bar { height:6px; border-radius:3px; background:#eceef2; width:130px } .bar i { display:block; height:100%; border-radius:3px }
+  .row.new { animation:grow .5s cubic-bezier(.2,.8,.2,1) both, glow 2.2s .3s ease-out both }
+  @keyframes grow { from { height:0; opacity:0 } } @keyframes glow { from { background:#e4e7fb } to { background:#fff } }
+  .veil { position:fixed; inset:0; background:#14162466; display:none; animation:fade .22s both } .veil.open { display:block }
+  @keyframes fade { from { opacity:0 } }
+  .modal { position:absolute; left:400px; top:170px; width:480px; background:#fff; border-radius:15px; padding:26px; box-shadow:0 24px 70px #10122840; animation:pop .32s cubic-bezier(.2,1.1,.3,1) both }
+  @keyframes pop { from { transform:translateY(16px) scale(.95); opacity:0 } }
+  .modal h2 { font-size:18px; font-weight:630; margin-bottom:18px } label { display:block; font-size:13px; color:var(--dim); margin-bottom:7px }
+  .field { height:44px; border:1.5px solid #d6d9e0; border-radius:9px; padding:0 13px; display:flex; align-items:center; font-size:15px; cursor:text; margin-bottom:20px; transition:border-color .15s, box-shadow .15s }
+  .field.on { border-color:var(--accent); box-shadow:0 0 0 4px #4b5bdc22 } .caret { width:1.5px; height:19px; background:var(--accent); display:none } .on .caret { display:block }
+  .hint { color:#a4a8b2 } .colours { display:flex; gap:12px; margin-bottom:28px }
+  .colours i { width:32px; height:32px; border-radius:10px; cursor:pointer; outline:2.5px solid transparent; outline-offset:3px; transition:outline-color .15s, transform .15s }
+  .colours i:hover { transform:scale(1.08) } .colours i.on { outline-color:currentColor }
+  .actions { display:flex; justify-content:flex-end; gap:10px }
+  .tabs { display:flex; background:#eceef2; border-radius:9px; padding:3px } .tabs a { padding:7px 17px; border-radius:7px; cursor:pointer; color:#4a4e58; transition:background .15s } .tabs a.on { background:#fff; color:var(--ink); font-weight:560; box-shadow:0 1px 3px #0002 }
+  .chart { border:1px solid var(--line); border-radius:13px; height:470px; padding:22px 26px 44px; display:flex; align-items:flex-end; gap:22px; position:relative }
+  .col { flex:1; height:100%; display:flex; align-items:flex-end; position:relative; cursor:pointer } .col i { display:block; width:100%; border-radius:8px 8px 3px 3px; background:#aab3f2; transition:height .6s cubic-bezier(.2,.9,.25,1), background .15s }
+  .col:hover i { background:var(--accent) } .col span { position:absolute; bottom:-27px; width:100%; text-align:center; color:var(--dim); font-size:12.5px }
+  .col em { position:absolute; left:50%; transform:translate(-50%,-10px); background:var(--ink); color:#fff; font-style:normal; font-weight:560; font-size:13px; padding:5px 10px; border-radius:7px; opacity:0; transition:opacity .15s, bottom .6s cubic-bezier(.2,.9,.25,1) } .col:hover em { opacity:1 }
+  [hidden] { display:none !important }
+</style>
+<aside>
+  <div class="brand"><i></i>Orbit</div>
+  <nav><a class="on" data-page="projects">Projects</a><a>Inbox</a><a>Calendar</a><a data-page="reports">Reports</a><a>Settings</a></nav>
+</aside>
+<main id="projects">
+  <header><div><h1>Projects</h1><p>Everything your team is working on</p></div><button id="new">New project</button></header>
+  <div class="stats"><div><b id="count">4</b>Active projects</div><div><b>37</b>Open tasks</div><div><b>92%</b>Finished on time</div></div>
+  <div class="row head"><span>Name</span><span>Owner</span><span>Progress</span><span>Due</span></div>
+  <div id="rows"></div>
+</main>
+<main id="reports" hidden>
+  <header><div><h1>Reports</h1><p>Tasks finished across all projects</p></div><div class="tabs"><a class="on">Month</a><a id="quarter">Quarter</a><a>Year</a></div></header>
+  <div class="chart" id="chart"></div>
+</main>
+<div class="veil" id="veil"><div class="modal">
+  <h2>New project</h2>
+  <label>Project name</label><div class="field" id="field"><span id="typed"></span><span class="caret"></span><span class="hint" id="hint">What are you working on?</span></div>
+  <label>Colour</label><div class="colours" id="colours"></div>
+  <div class="actions"><button class="plain">Cancel</button><button id="create">Create project</button></div>
+</div></div>
+<script>
+  const $ = id => document.getElementById(id);
+  let colour = '#4b5bdc', text = '';
+  const row = (n, o, p, d, c, fresh) => `<div class="row ${fresh ? 'new' : ''}"><span class="name"><i class="dot" style="background:${c}"></i>${n}</span><span>${o}</span><div class="bar"><i style="width:${p}%;background:${c}"></i></div><span style="color:var(--dim)">${d}</span></div>`;
+  const rows = [['Website refresh','Mira',72,'12 May','#4b5bdc'],['Mobile onboarding','Jonas',45,'20 May','#e0793a'],['Help centre','Priya',88,'2 Jun','#c9449a'],['Billing cleanup','Tomas',20,'18 Jun','#8a63d2']];
+  $('rows').innerHTML = rows.map(r => row(...r)).join('');
+  $('colours').innerHTML = ['#4b5bdc','#e0793a','#1f9d72','#c9449a','#8a63d2'].map((c, i) => `<i class="${i ? '' : 'on'}" data-c="${c}" style="background:${c};color:${c}"></i>`).join('');
+  $('colours').onclick = e => { if (!e.target.dataset.c) return; [...$('colours').children].forEach(x => x.classList.toggle('on', x === e.target)); colour = e.target.dataset.c };
+  $('new').onclick = () => $('veil').classList.add('open');
+  $('field').onclick = () => $('field').classList.add('on');
+  addEventListener('keydown', e => { if (e.key.length === 1) { text += e.key; $('typed').textContent = text; $('typed').style.whiteSpace = 'pre'; $('hint').hidden = true } });
+  $('create').onclick = () => { $('veil').classList.remove('open'); $('rows').insertAdjacentHTML('afterbegin', row(text, 'You', 0, '30 Jun', colour, true)); $('count').textContent = 5 };
+  const month = [[38,'1'],[52,'5'],[44,'9'],[61,'13'],[57,'17'],[70,'21'],[66,'25'],[82,'29']], quarter = [55,48,73,64,90,78,96,88];
+  $('chart').innerHTML = month.map(([v, l]) => `<div class="col"><i style="height:${v}%"></i><em style="bottom:${v}%">${v}</em><span>${l} Apr</span></div>`).join('');
+  document.querySelectorAll('[data-page]').forEach(a => a.onclick = () => {
+    document.querySelectorAll('nav a').forEach(x => x.classList.toggle('on', x === a));
+    $('projects').hidden = a.dataset.page !== 'projects'; $('reports').hidden = a.dataset.page !== 'reports';
+  });
+  $('quarter').onclick = () => { document.querySelectorAll('.tabs a').forEach(x => x.classList.toggle('on', x.id === 'quarter')); document.querySelectorAll('.col').forEach((c, i) => { c.children[0].style.height = c.children[1].style.bottom = quarter[i] + '%'; c.children[1].textContent = quarter[i] * 3; c.children[2].textContent = 'Week ' + (i * 2 + 1) }) };
+
+  // The recorder drives animations by hand so every frame is exact.
+  window.advance = ms => { for (const a of document.getAnimations()) { if (!a.held) { a.pause(); a.currentTime = 0; a.held = true } const end = a.effect.getComputedTiming().endTime; const t = a.currentTime + ms; if (t >= end) a.finish(); else a.currentTime = t } };
+</script>
+</html>
