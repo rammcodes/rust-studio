@@ -1,50 +1,77 @@
-<img src="crates/app/assets/logo-large.png" width="128" alt="Rust Studio logo">
+<div align="center">
+
+<img src="crates/app/assets/logo-large.png" width="160" alt="Rust Studio logo">
 
 # Rust Studio
 
-Turns raw screen recordings into polished videos: automatic zoom on clicks, a
-smoothed cursor, motion blur, and a background with rounded corners and shadow.
+### A Rust-based alternative to Screen Studio for polished and smooth screen recordings
 
-A desktop app for Windows: record a screen or one window with microphone and
-computer sound, edit on a timeline with live preview, export MP4 or GIF.
+[**Download for Windows**](https://github.com/rammcodes/rust-studio/releases) &nbsp;•&nbsp; [How to install](#how-to-install) &nbsp;•&nbsp; [Follow on X](https://x.com/rammcodes)
 
-Not built yet: webcam overlay, picture backgrounds, captions.
+<br>
 
-## Layout
+<img src="docs/screenshot.png" width="860" alt="The Rust Studio editor, with a video preview, background choices and a timeline">
 
-| Path | What it does |
-|---|---|
-| `crates/app` | The app: capture, sound, home screen, editor, export window (`egui`). |
-| `crates/core` | Zoom engine: cursor smoothing, zoom planning, camera movement, clip editing. No graphics, nothing OS-specific. |
-| `crates/render` | GPU renderer (`wgpu`), shared by preview and export. |
-| `crates/media` | Reading and writing video and sound through `ffmpeg`. |
-| `crates/cli` | `studio` command line tool for rendering without the app. |
-| `demo` | A pretend app, and a script that records it with a shaky, human mouse path. |
+</div>
 
-## Build
+## What is Rust Studio?
 
-    cargo build --release -p rust-studio        # target/release/RustStudio.exe
+Rust Studio records your screen and makes the video look good for you. It zooms
+in where you click, smooths out your mouse movement and puts your recording on
+a nice background.
 
-Put an `ffmpeg.exe` that has the `gfxcapture` filter next to the app. To
-build for Windows from Linux, install mingw-w64 and add
-`--target x86_64-pc-windows-gnu`. Linux builds work too, for testing on X11.
+It's made for product demos, tutorials, and videos for social media. You don't
+need to know how to edit videos.
 
-## Command line
+## What you can do
 
-    node demo/record.js                               # makes demo/recording (needs Playwright)
-    cargo run --release -p studio-cli -- render demo/recording -o out/demo.mp4
-    cargo run --release -p studio-cli -- frame demo/recording --time 3 -o out/frame.png
+- 🎥 **Record** your whole screen or just one window
+- 🔍 **Zoom in automatically** wherever you click
+- 🖱️ **Get a smooth cursor**, even if your hand is shaky
+- 🎙️ **Add sound** from your microphone and your computer
+- ✂️ **Edit easily**: trim, cut, speed up, and change any zoom
+- 🎨 **Choose a look**: backgrounds, rounded corners and shadows
+- 📱 **Pick a shape**: wide, square or vertical
+- 📤 **Export** as MP4 (up to 4K) or GIF
 
-## Recording format
+Your recordings stay on your computer. Nothing is uploaded.
 
-A folder with `meta.json`, `screen.mkv` or `screen.mp4` (no cursor in the picture) and
-`events.jsonl` (mouse movement, clicks, cursor shape, and the *time* of key
-presses, never which key), plus WAV files for sound. `project.json` holds the
-edits. See `crates/core/src/recording.rs`.
+## How to install
 
-## Tests
+1. Go to the [**Releases**](https://github.com/rammcodes/rust-studio/releases) page.
+2. Under the newest version, download **`Rust-Studio-windows.zip`**.
+3. Right-click the file and choose **Extract All**.
+4. Open the **Rust Studio** folder and double-click **RustStudio.exe**.
 
-    cargo test --release
+> **Seeing "Windows protected your PC"?** Click **More info**, then
+> **Run anyway**. Windows shows this for new apps that aren't signed yet.
 
-The renderer test needs a graphics driver. On Linux without a GPU, install
-`mesa-vulkan-drivers`.
+## How to use it
+
+1. Pick a screen or a window and press **Start recording**.
+2. Do what you want to show, then press **Stop** (or `Ctrl + Shift + F9`).
+3. The editor opens with the zooms already added. Change anything you like.
+4. Press **Export** to save your video.
+
+Just want to look around? Open **Sample to try out** on the first screen.
+
+## Where it works
+
+| Windows | Linux | Mac |
+|:---:|:---:|:---:|
+| ✅ Available now | 🚧 Coming soon | 🚧 Coming soon |
+
+<div align="center">
+
+## Like it?
+
+⭐ **Drop a star on this repo.** It helps other people find it.
+
+🐦 **Follow me on X: [@rammcodes](https://x.com/rammcodes)**
+
+</div>
+
+---
+
+<sub>Want to build it yourself or help out? See the [notes for developers](docs/DEVELOPMENT.md).
+Rust Studio is an independent project, not affiliated with Screen Studio or the Rust Foundation.</sub>
