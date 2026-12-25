@@ -34,6 +34,8 @@ impl Source {
                 "-ss",
                 &format!("{:.6}", ((first as f64 - 0.5) / fps).max(0.0)),
             ])
+            // Not playlists, which can point at other files.
+            .args(["-format_whitelist", "matroska,mov"])
             .arg("-i")
             .arg(dir.join(&meta.video))
             .args(["-an", "-vf", &filters, "-f", "rawvideo", "-"])

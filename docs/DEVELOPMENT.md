@@ -21,6 +21,17 @@ Put an `ffmpeg.exe` that has the `gfxcapture` filter next to the app. To
 build for Windows from Linux, install mingw-w64 and add
 `--target x86_64-pc-windows-gnu`. Linux builds work too, for testing on X11.
 
+## Release
+
+The zip holds one `Rust Studio` folder with `RustStudio.exe`, `ffmpeg.exe`, a
+`sample-recording`, a `README.txt` and a `licences` folder. The licences are
+required. Write the ones for the Rust libraries with:
+
+    python3 scripts/licences.py "Rust Studio/licences/RUST-LIBRARIES.txt"
+
+Add the GPL version 3 for ffmpeg and the Inter font's licence from
+`crates/app/assets`.
+
 ## Command line
 
     node demo/record.js                               # makes demo/recording (needs Playwright)

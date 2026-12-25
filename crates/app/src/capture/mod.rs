@@ -67,6 +67,16 @@ struct Screen {
     vendor: u32,
 }
 
+/// One way to capture: a full set of ffmpeg arguments and what it will show.
+struct Method {
+    name: &'static str,
+    args: Vec<String>,
+    area: Area,
+    /// Records the window itself, wherever it goes, rather than the part of
+    /// the screen it is on.
+    follows_window: bool,
+}
+
 struct Mouse {
     x: i32,
     y: i32,
@@ -138,7 +148,16 @@ impl Recorder {
 fn record(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result<Finished> {
     fs::create_dir_all(&o.folder)
         .with_context(|| format!("could not create {}", o.folder.display()))?;
-    let result = record_into(o, stop, status);
+    let mut keep = false;
+    let result = record_into(o, stop, status, &mut keep);
+    if keep {
+        return result.with_context(|| {
+            format!(
+                "something was recorded and is kept in {}",
+                o.folder.display()
+            )
+        });
+    }
     if result.is_err() {
         // Leave nothing half-made in the user's list. Only our own files.
         for name in ["screen.mkv", "microphone.wav", "system.wav"] {
@@ -149,10 +168,16 @@ fn record(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result<Fini
     result
 }
 
-fn record_into(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result<Finished> {
+/// Sets `keep` once there is something worth keeping, whatever happens next.
+fn record_into(
+    o: &Options,
+    stop: &AtomicBool,
+    status: &Mutex<Status>,
+    keep: &mut bool,
+) -> Result<Finished> {
     let mut warnings = Vec::new();
-    platform::prepare(&o.target);
-    let area = o.target.area;
+    let target = platform::prepare(&o.target)?;
+    let area = target.area;
     ensure!(
         area.w >= 16 && area.h >= 16,
         "that window is too small to record"
@@ -177,7 +202,15 @@ fn record_into(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result
     }
 
     let video = o.folder.join("screen.mkv");
-    let mut capture = VideoCapture::start(&o.target, &video)?;
+    let mut capture = VideoCapture::start(&target, &video)?;
+    let mut area = capture.area;
+    if target.is_window && !capture.follows_window {
+        warnings.push(
+            "This computer could not record the window on its own, so the part of the screen \
+             it was on was recorded. Check that nothing else showed up in front of it."
+                .into(),
+        );
+    }
     let zero = capture.first_frame;
     let since = |t: SystemTime| match t.duration_since(zero) {
         Ok(d) => d.as_secs_f64(),
@@ -190,6 +223,7 @@ fn record_into(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result
     let mut events: Vec<TimedEvent> = Vec::new();
     let (mut at, mut held, mut shape) = (None, false, CursorShape::Arrow);
     let mut died = false;
+    *keep = true;
     // The shortcut is watched here so it works whatever the window is doing.
     while !stop.load(Ordering::Relaxed) && !platform::stop_shortcut_pressed() {
         if let Some(status) = capture.child.try_wait()? {
@@ -198,6 +232,11 @@ fn record_into(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result
             ));
             died = true;
             break;
+        }
+        if capture.follows_window {
+            if let Some((x, y)) = platform::window_corner(&target) {
+                (area.x, area.y) = (x, y);
+            }
         }
         let m = mouse.read();
         let t = since(SystemTime::now());
@@ -242,8 +281,14 @@ fn record_into(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result
             }
         })
         .collect();
-    saved?;
-    ensure!(duration > 0.3, "the recording was too short");
+    if duration <= 0.3 {
+        *keep = false;
+        bail!("the recording was too short");
+    }
+    if let Err(e) = saved {
+        // Nearly all of the video is normally fine, so never throw it away.
+        warnings.push(format!("The end of the recording may be missing: {e:#}"));
+    }
 
     events.retain(|e| {
         !(matches!(e.event, Event::Down { .. } | Event::Up { .. }) && e.t > duration - STOP_CLICK)
@@ -253,7 +298,7 @@ fn record_into(o: &Options, stop: &AtomicBool, status: &Mutex<Status>) -> Result
         height: area.h as u32,
         fps: FPS as f64,
         duration,
-        ui_scale: o.target.screen.scale,
+        ui_scale: target.screen.scale,
         video: "screen.mkv".into(),
         audio,
     };
@@ -283,25 +328,27 @@ struct VideoCapture {
     child: Child,
     first_frame: SystemTime,
     log: Arc<Mutex<String>>,
+    area: Area,
+    follows_window: bool,
 }
 
 impl VideoCapture {
     /// Tries each capture method until one produces a frame.
     fn start(target: &Target, output: &Path) -> Result<Self> {
         let mut problems = String::new();
-        for (name, args) in platform::methods(target, FPS) {
-            match Self::attempt(&args, output) {
+        for method in platform::methods(target, FPS) {
+            match Self::attempt(&method, output) {
                 Ok(c) => return Ok(c),
-                Err(e) => problems += &format!("\n- {name}: {e:#}"),
+                Err(e) => problems += &format!("\n- {}: {e:#}", method.name),
             }
         }
         bail!("the screen could not be captured. Methods tried:{problems}")
     }
 
-    fn attempt(args: &[String], output: &Path) -> Result<Self> {
+    fn attempt(method: &Method, output: &Path) -> Result<Self> {
         let mut child = studio_media::ffmpeg()
             .args(["-loglevel", "info", "-nostats", "-y"])
-            .args(args)
+            .args(&method.args)
             // Frequent keyframes keep scrubbing in the editor quick.
             .args(["-g", "30", "-bf", "0"])
             .arg(output)
@@ -340,6 +387,8 @@ impl VideoCapture {
                         child,
                         first_frame,
                         log,
+                        area: method.area,
+                        follows_window: method.follows_window,
                     });
                 }
             }
@@ -349,13 +398,7 @@ impl VideoCapture {
             }
         }
         let log = log.lock().unwrap();
-        let tail: Vec<&str> = log
-            .lines()
-            .rev()
-            .filter(|l| !l.trim().is_empty())
-            .take(3)
-            .collect();
-        bail!("{}", tail.into_iter().rev().collect::<Vec<_>>().join(" / "))
+        bail!("{}", tail(&log, 3))
     }
 
     /// Asks ffmpeg to finish the file properly.
@@ -366,11 +409,7 @@ impl VideoCapture {
         let deadline = Instant::now() + Duration::from_secs(15);
         while Instant::now() < deadline {
             if let Some(status) = self.child.try_wait()? {
-                ensure!(
-                    status.success(),
-                    "saving the video failed:\n{}",
-                    self.log.lock().unwrap()
-                );
+                ensure!(status.success(), "{}", tail(&self.log.lock().unwrap(), 1));
                 return Ok(());
             }
             thread::sleep(Duration::from_millis(20));
@@ -387,6 +426,21 @@ impl Drop for VideoCapture {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// The last few lines, which is where ffmpeg says what went wrong.
+fn tail(log: &str, lines: usize) -> String {
+    let lines = log
+        .lines()
+        .rev()
+        .filter(|l| !l.trim().is_empty())
+        .take(lines);
+    lines
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>()
+        .join(" / ")
 }
 
 /// Filters that start time at zero, print the wall clock when the first frame

@@ -1,6 +1,8 @@
-use std::{ffi::c_void, mem::size_of, os::windows::io::AsRawHandle, process::Child};
+use std::{
+    ffi::c_void, mem::size_of, os::windows::io::AsRawHandle, process::Child, thread, time::Duration,
+};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use studio_core::recording::CursorShape;
 use windows::{
@@ -34,7 +36,7 @@ use windows::{
     },
 };
 
-use super::{stamp, Area, Mouse, Screen, Target};
+use super::{stamp, Area, Method, Mouse, Screen, Target};
 
 const NVIDIA: u32 = 0x10de;
 const AMD: u32 = 0x1002;
@@ -88,20 +90,27 @@ pub fn targets() -> Vec<Target> {
         let Some(title) = recordable(hwnd) else {
             continue;
         };
-        // SAFETY: plain query on a window handle; stale handles just fail.
-        let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
-        let Some(screen) = screens.iter().find(|s| s.handle == monitor.0 as isize) else {
+        let Some(screen) = screen_of(hwnd, &screens) else {
             continue;
         };
         out.push(Target {
             label: title,
             is_window: true,
-            area: window_area(hwnd).unwrap_or(screen.area).within(screen.area),
-            screen: screen.clone(),
+            area: window_area(hwnd).unwrap_or(screen.area),
+            screen,
             window: hwnd.0 as isize,
         });
     }
     out
+}
+
+fn screen_of(hwnd: HWND, screens: &[Screen]) -> Option<Screen> {
+    // SAFETY: plain query on a window handle; stale handles just fail.
+    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    screens
+        .iter()
+        .find(|s| s.handle == monitor.0 as isize)
+        .cloned()
 }
 
 unsafe extern "system" fn add_window(hwnd: HWND, list: LPARAM) -> BOOL {
@@ -223,23 +232,43 @@ fn window_area(hwnd: HWND) -> Option<Area> {
         )
         .ok()?;
     }
-    let area = Area::from(r);
+    // Video encoders need an even size.
+    let mut area = Area::from(r);
+    (area.w, area.h) = (area.w & !1, area.h & !1);
     (area.w > 0 && area.h > 0).then_some(area)
 }
 
-/// Brings a window to the front so nothing covers it.
-pub fn prepare(target: &Target) {
+/// Where the window is now, or `None` while it is minimised or gone.
+pub fn window_corner(target: &Target) -> Option<(i32, i32)> {
+    let hwnd = HWND(target.window as *mut c_void);
+    // SAFETY: harmless on a stale handle.
+    if unsafe { IsIconic(hwnd) }.as_bool() {
+        return None;
+    }
+    window_area(hwnd).map(|a| (a.x, a.y))
+}
+
+/// Brings a window to the front, and finds out where it is by now.
+pub fn prepare(target: &Target) -> Result<Target> {
     if !target.is_window {
-        return;
+        return Ok(target.clone());
     }
     let hwnd = HWND(target.window as *mut c_void);
     // SAFETY: harmless on a stale handle.
     unsafe {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
+            // Let the opening animation finish.
+            thread::sleep(Duration::from_millis(400));
         }
         let _ = SetForegroundWindow(hwnd);
     }
+    let gone = "that window is no longer open";
+    Ok(Target {
+        area: window_area(hwnd).context(gone)?,
+        screen: screen_of(hwnd, &screens()).context(gone)?,
+        ..target.clone()
+    })
 }
 
 /// Makes Windows end `child` if this app dies, so that a crash can never
@@ -278,10 +307,18 @@ pub fn exclude_from_capture(frame: &eframe::Frame, on: bool) {
 }
 
 /// Ways to capture, best first. Each is a full set of ffmpeg arguments.
-pub fn methods(target: &Target, fps: u32) -> Vec<(&'static str, Vec<String>)> {
-    let (a, s) = (target.area, &target.screen);
+pub fn methods(target: &Target, fps: u32) -> Vec<Method> {
+    let s = &target.screen;
+    let a = target.area.within(s.area);
     let (left, top) = (a.x - s.area.x, a.y - s.area.y);
     let stamp = stamp(fps);
+    // The window by itself: whatever is in front of it is not recorded. If it
+    // changes size, its top left corner stays put in the picture.
+    let window = format!(
+        "gfxcapture=hwnd={}:capture_border=1:capture_cursor=0:display_border=0:\
+         max_framerate={fps}:width={}:height={}:resize_mode=crop",
+        target.window as usize as u64, target.area.w, target.area.h,
+    );
     // Windows.Graphics.Capture: modern, handles games and mixed graphics cards.
     let modern = format!(
         "gfxcapture=hmonitor={}:capture_cursor=0:display_border=0:max_framerate={fps}:\
@@ -321,19 +358,43 @@ pub fn methods(target: &Target, fps: u32) -> Vec<(&'static str, Vec<String>)> {
         args
     };
     let mut out = Vec::new();
-    for (fast, slow, source) in [
-        ("Windows capture (hardware)", "Windows capture", &modern),
-        (
-            "Desktop duplication (hardware)",
-            "Desktop duplication",
-            &duplication,
-        ),
-    ] {
+    let mut add = |fast, slow, source: &str, area, follows_window| {
+        let mut push = |name, args| {
+            out.push(Method {
+                name,
+                args,
+                area,
+                follows_window,
+            })
+        };
         if let Some(codec) = hardware {
-            out.push((fast, build(format!("{source},{stamp}"), codec)));
+            push(fast, build(format!("{source},{stamp}"), codec));
         }
-        out.push((slow, build(format!("{source},{stamp},{software}"), x264)));
+        push(slow, build(format!("{source},{stamp},{software}"), x264));
+    };
+    if target.is_window {
+        add(
+            "Window capture (hardware)",
+            "Window capture",
+            &window,
+            target.area,
+            true,
+        );
     }
+    add(
+        "Windows capture (hardware)",
+        "Windows capture",
+        &modern,
+        a,
+        false,
+    );
+    add(
+        "Desktop duplication (hardware)",
+        "Desktop duplication",
+        &duplication,
+        a,
+        false,
+    );
     // Slow, but works nearly everywhere.
     let mut gdi = words(&format!(
         "-f gdigrab -draw_mouse 0 -framerate 30 -offset_x {} -offset_y {} -video_size {}x{} \
@@ -344,7 +405,12 @@ pub fn methods(target: &Target, fps: u32) -> Vec<(&'static str, Vec<String>)> {
         "{stamp},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
     ));
     gdi.extend(words(x264));
-    out.push(("Basic capture", gdi));
+    out.push(Method {
+        name: "Basic capture",
+        args: gdi,
+        area: a,
+        follows_window: false,
+    });
     out
 }
 

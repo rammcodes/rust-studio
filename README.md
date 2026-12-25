@@ -42,7 +42,7 @@ Your recordings stay on your computer. Nothing is uploaded.
 ## How to install
 
 1. Go to the [**Releases**](https://github.com/rammcodes/rust-studio/releases) page.
-2. Under the newest version, download **`Rust-Studio-windows.zip`**.
+2. Under the newest version, download the file ending in **`windows.zip`**.
 3. Right-click the file and choose **Extract All**.
 4. Open the **Rust Studio** folder and double-click **RustStudio.exe**.
 

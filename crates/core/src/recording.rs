@@ -115,6 +115,12 @@ pub struct Recording {
     pub events: Vec<TimedEvent>,
 }
 
+/// Recordings get shared, so one must not be able to name a file elsewhere on
+/// the computer or on the network. Checked the same way on every system.
+fn is_plain_name(name: &str) -> bool {
+    !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', ':'])
+}
+
 impl Recording {
     pub fn load(dir: &Path) -> Result<Self> {
         let read = |name: &str| {
@@ -126,6 +132,12 @@ impl Recording {
             meta.width > 0 && meta.height > 0 && meta.fps > 0.0 && meta.duration > 0.0,
             "meta.json: width, height, fps and duration must all be positive"
         );
+        for name in meta.audio.iter().map(|a| &a.file).chain([&meta.video]) {
+            anyhow::ensure!(
+                is_plain_name(name),
+                "meta.json: {name:?} is not a file inside the recording"
+            );
+        }
         let events = read("events.jsonl")?
             .lines()
             .enumerate()
@@ -142,5 +154,30 @@ impl Recording {
         events.retain(|e| e.t.is_finite());
         events.sort_by(|a, b| a.t.total_cmp(&b.t));
         Self { meta, events }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_files_inside_the_recording_are_allowed() {
+        for good in ["screen.mkv", "system.wav", "my video..mp4"] {
+            assert!(is_plain_name(good), "{good}");
+        }
+        for bad in [
+            "",
+            "..",
+            "../x.mp4",
+            "/etc/x",
+            "a/b.mp4",
+            r"C:\x.mp4",
+            "C:x.mp4",
+            r"\\server\share\x.mp4",
+            "http://x/y.mp4",
+        ] {
+            assert!(!is_plain_name(bad), "{bad}");
+        }
     }
 }

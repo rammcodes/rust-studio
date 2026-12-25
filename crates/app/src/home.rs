@@ -129,7 +129,8 @@ impl Home {
         let shown: Vec<usize> = (0..self.targets.len())
             .filter(|&i| self.targets[i].is_window == self.windows_tab)
             .collect();
-        let height = (ui.available_height() - 250.0).max(80.0);
+        let below = if self.windows_tab { 292.0 } else { 250.0 };
+        let height = (ui.available_height() - below).max(80.0);
         egui::ScrollArea::vertical()
             .max_height(height)
             .auto_shrink([false, true])
@@ -149,6 +150,13 @@ impl Home {
                 }
             });
 
+        if self.windows_tab {
+            ui.add_space(8.0);
+            ui.small(dim(
+                "Only the window you pick is recorded. Menus and pop-ups that open outside it \
+                 may not show. To include them, record the whole screen.",
+            ));
+        }
         ui.add_space(14.0);
         ui.label(strong("Sound"));
         ui.horizontal(|ui| {

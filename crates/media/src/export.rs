@@ -164,7 +164,7 @@ fn encoder(
                 if volume <= 0.0 || !file.is_file() {
                     continue;
                 }
-                cmd.arg("-i").arg(file);
+                cmd.args(["-format_whitelist", "wav", "-i"]).arg(file);
                 mixed += 1;
                 graph += &audio_graph(mixed, track.offset, volume, edit);
             }

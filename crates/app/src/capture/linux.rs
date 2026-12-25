@@ -8,7 +8,7 @@ use x11rb::{
     rust_connection::RustConnection,
 };
 
-use super::{stamp, Area, Mouse, Screen, Target};
+use super::{stamp, Area, Method, Mouse, Screen, Target};
 
 pub fn targets() -> Vec<Target> {
     let Ok((conn, n)) = x11rb::connect(None) else {
@@ -34,13 +34,19 @@ pub fn targets() -> Vec<Target> {
     }]
 }
 
-pub fn prepare(_: &Target) {}
+pub fn prepare(target: &Target) -> Result<Target> {
+    Ok(target.clone())
+}
+
+pub fn window_corner(_: &Target) -> Option<(i32, i32)> {
+    None
+}
 
 pub fn tie_to_app(_: &std::process::Child) {}
 
 pub fn exclude_from_capture(_: &eframe::Frame, _: bool) {}
 
-pub fn methods(target: &Target, fps: u32) -> Vec<(&'static str, Vec<String>)> {
+pub fn methods(target: &Target, fps: u32) -> Vec<Method> {
     let a = target.area;
     let display = std::env::var("DISPLAY").unwrap_or_default();
     let args = format!(
@@ -54,7 +60,12 @@ pub fn methods(target: &Target, fps: u32) -> Vec<(&'static str, Vec<String>)> {
     ));
     let codec = "-colorspace bt709 -color_range tv -c:v libx264 -preset ultrafast -crf 12";
     args.extend(codec.split(' ').map(String::from));
-    vec![("X11", args)]
+    vec![Method {
+        name: "X11",
+        args,
+        area: a,
+        follows_window: false,
+    }]
 }
 
 pub struct MouseReader {
