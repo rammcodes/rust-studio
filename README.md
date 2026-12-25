@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="crates/app/assets/logo-large.png" width="160" alt="Rust Studio logo">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="crates/app/assets/logo-large.png">
+  <img src="docs/logo-light.png" width="200" alt="Rust Studio logo">
+</picture>
 
 # Rust Studio
 
